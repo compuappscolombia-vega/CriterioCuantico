@@ -1,0 +1,197 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Hardened Helpers ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts == request.time;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 500));
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'riskProfile', 'capitalUsd', 'dailyStopLossPct', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'riskProfile', 'capitalUsd', 'dailyStopLossPct', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.riskProfile in ['conservador', 'balanceado', 'dinamico']
+        && data.capitalUsd is number && data.capitalUsd >= 100 && data.capitalUsd <= 100000000
+        && data.dailyStopLossPct is number && data.dailyStopLossPct >= 1 && data.dailyStopLossPct <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemoryNode(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'summary', 'category', 'verdict',
+          'confidence', 'outcome', 'sourceLabel', 'sourceUrls',
+          'relatedIds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'summary', 'category', 'verdict',
+          'confidence', 'outcome', 'sourceLabel', 'sourceUrls',
+          'relatedIds', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1500
+        && data.category in ['cripto', 'deportes', 'aviator', 'investigacion', 'riesgo']
+        && data.verdict in ['VIABLE', 'PRECAUCION', 'NO_VIABLE', 'VERIFICADO']
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 100
+        && data.outcome in ['pendiente', 'acierto', 'fallo']
+        && data.sourceLabel is string && data.sourceLabel.size() >= 1 && data.sourceLabel.size() <= 120
+        && isValidStringList(data.sourceUrls, 6)
+        && isValidStringList(data.relatedIds, 8)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLearningCalibration(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'cryptoWins', 'cryptoTotal', 'sportsWins', 'sportsTotal',
+          'aviatorWins', 'aviatorTotal', 'totalAnalyses', 'verifiedResearchCount',
+          'adaptiveCautionFactor', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'cryptoWins', 'cryptoTotal', 'sportsWins', 'sportsTotal',
+          'aviatorWins', 'aviatorTotal', 'totalAnalyses', 'verifiedResearchCount',
+          'adaptiveCautionFactor', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
+        && data.cryptoWins is number && data.cryptoWins >= 0
+        && data.cryptoTotal is number && data.cryptoTotal >= 0 && data.cryptoWins <= data.cryptoTotal
+        && data.sportsWins is number && data.sportsWins >= 0
+        && data.sportsTotal is number && data.sportsTotal >= 0 && data.sportsWins <= data.sportsTotal
+        && data.aviatorWins is number && data.aviatorWins >= 0
+        && data.aviatorTotal is number && data.aviatorTotal >= 0 && data.aviatorWins <= data.aviatorTotal
+        && data.totalAnalyses is number && data.totalAnalyses >= 0
+        && data.verifiedResearchCount is number && data.verifiedResearchCount >= 0
+        && data.adaptiveCautionFactor is number && data.adaptiveCautionFactor >= 0.5 && data.adaptiveCautionFactor <= 2.0
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- User Profile & Risk Settings ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && isValidTimestamp(incoming().createdAt)
+        && isValidTimestamp(incoming().updatedAt);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && isValidTimestamp(incoming().updatedAt)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'riskProfile', 'capitalUsd', 'dailyStopLossPct', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Isolated Private PII (Email)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && isValidTimestamp(incoming().updatedAt);
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && isValidTimestamp(incoming().updatedAt)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+      }
+
+      // Persistent Learning Memory Nodes (3D Universe Web)
+      match /memories/{memoryId} {
+        allow get: if isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && isValidMemoryNode(incoming(), userId)
+          && isValidTimestamp(incoming().createdAt)
+          && isValidTimestamp(incoming().updatedAt);
+        allow update: if isValidId(userId)
+          && isValidId(memoryId)
+          && isOwner(userId)
+          && isValidMemoryNode(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && isValidTimestamp(incoming().updatedAt)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'outcome', 'confidence', 'relatedIds', 'summary', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(memoryId) && isOwner(userId);
+      }
+
+      // Self-Learning Adaptive Calibration Metrics
+      match /learning_stats/{statId} {
+        allow get: if isValidId(userId) && isValidId(statId) && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(statId)
+          && statId == 'summary'
+          && isOwner(userId)
+          && isValidLearningCalibration(incoming(), userId)
+          && isValidTimestamp(incoming().updatedAt);
+        allow update: if isValidId(userId)
+          && isValidId(statId)
+          && statId == 'summary'
+          && isOwner(userId)
+          && isValidLearningCalibration(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && isValidTimestamp(incoming().updatedAt)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'cryptoWins', 'cryptoTotal', 'sportsWins', 'sportsTotal',
+            'aviatorWins', 'aviatorTotal', 'totalAnalyses', 'verifiedResearchCount',
+            'adaptiveCautionFactor', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(statId) && isOwner(userId);
+      }
+    }
+  }
+}

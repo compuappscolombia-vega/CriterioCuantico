@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Perfil de Usuario",
+      "description": "Preferencias de capital, perfil de riesgo y configuración de aprendizaje del usuario autenticado.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "riskProfile": {
+          "type": "string",
+          "enum": ["conservador", "balanceado", "dinamico"]
+        },
+        "capitalUsd": {
+          "type": "number"
+        },
+        "dailyStopLossPct": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "riskProfile", "capitalUsd", "dailyStopLossPct", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "Información Privada de Usuario",
+      "description": "Datos personales aislados (correo electrónico) accesibles únicamente por el propietario.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "MemoryNode": {
+      "title": "Nodo de Memoria de Aprendizaje",
+      "description": "Análisis, investigación verificada o resultado retroalimentado almacenado en la red neuronal 3D del usuario.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["cripto", "deportes", "aviator", "investigacion", "riesgo"]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["VIABLE", "PRECAUCION", "NO_VIABLE", "VERIFICADO"]
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["pendiente", "acierto", "fallo"]
+        },
+        "sourceLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sourceUrls": {
+          "type": "array",
+          "description": "Hasta 6 enlaces verificados de respaldo."
+        },
+        "relatedIds": {
+          "type": "array",
+          "description": "Hasta 8 IDs de nodos conectados en la telaraña 3D."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "summary",
+        "category",
+        "verdict",
+        "confidence",
+        "outcome",
+        "sourceLabel",
+        "sourceUrls",
+        "relatedIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LearningCalibration": {
+      "title": "Calibración de Autoaprendizaje",
+      "description": "Métricas adaptativas de precisión y ponderación aprendidas por el sistema a partir de los resultados reales validados por el usuario.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cryptoWins": { "type": "number" },
+        "cryptoTotal": { "type": "number" },
+        "sportsWins": { "type": "number" },
+        "sportsTotal": { "type": "number" },
+        "aviatorWins": { "type": "number" },
+        "aviatorTotal": { "type": "number" },
+        "totalAnalyses": { "type": "number" },
+        "verifiedResearchCount": { "type": "number" },
+        "adaptiveCautionFactor": { "type": "number" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "cryptoWins",
+        "cryptoTotal",
+        "sportsWins",
+        "sportsTotal",
+        "aviatorWins",
+        "aviatorTotal",
+        "totalAnalyses",
+        "verifiedResearchCount",
+        "adaptiveCautionFactor",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil y configuración de riesgo del usuario autenticado."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "PII aislada (email) accesible exclusivamente por su propietario."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryNode" },
+      "description": "Memoria persistente de análisis, investigaciones web verificadas y lecciones aprendidas."
+    },
+    "/users/{userId}/learning_stats/{statId}": {
+      "schema": { "$ref": "#/entities/LearningCalibration" },
+      "description": "Contadores de calibración y autoaprendizaje continuo del usuario."
+    }
+  }
+}

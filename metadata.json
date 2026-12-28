@@ -1,0 +1,6 @@
+{
+  "name": "Criterio Quant",
+  "description": "Asistente financiero agéntico para inversión en criptoactivos, predicciones deportivas en BetPlay y WPlay con alertas de cuotas en vivo, y predictor matemático de Aviator con control de riesgo en tiempo real.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
